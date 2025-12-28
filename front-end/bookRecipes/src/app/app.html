@@ -1,0 +1,351 @@
+<div class="app-container">
+  <!-- Header -->
+  <header class="app-header">
+    <div class="header-content">
+      <h1>🍳 My Recipe Book</h1>
+      <p class="tagline">Discover, Cook, Enjoy</p>
+    </div>
+  </header>
+
+  <!-- Navigation -->
+  <nav class="app-nav" *ngIf="currentView !== 'detail'">
+    <button
+      class="nav-btn"
+      [class.active]="currentView === 'list'"
+      (click)="showRecipeList()">
+      📚 All Recipes
+    </button>
+    <button
+      class="nav-btn"
+      [class.active]="currentView === 'add'"
+      (click)="showAddRecipeForm()">
+      ➕ Add Recipe
+    </button>
+  </nav>
+
+  <!-- Messages -->
+  <div class="messages-container" *ngIf="success || error">
+    <div class="alert alert-success" *ngIf="success">{{ success }}</div>
+    <div class="alert alert-error" *ngIf="error">{{ error }}</div>
+  </div>
+
+  <!-- Recipe List View -->
+  <div class="content-container" *ngIf="currentView === 'list'">
+    <!-- Filters -->
+    <div class="filters-section">
+      <div class="filter-group">
+        <input
+          type="text"
+          class="search-input"
+          [(ngModel)]="searchQuery"
+          (keyup.enter)="applyFilters()"
+          placeholder="🔍 Search recipes...">
+      </div>
+
+      <div class="filter-row">
+        <select class="filter-select" [(ngModel)]="selectedCategory" (change)="applyFilters()">
+          <option value="">All Categories</option>
+          <option *ngFor="let cat of categories" [value]="cat">{{ cat }}</option>
+        </select>
+
+        <select class="filter-select" [(ngModel)]="selectedDifficulty" (change)="applyFilters()">
+          <option value="">All Difficulties</option>
+          <option *ngFor="let diff of difficulties" [value]="diff">{{ diff }}</option>
+        </select>
+
+        <label class="checkbox-label">
+          <input type="checkbox" [(ngModel)]="showFavoritesOnly" (change)="applyFilters()">
+          ⭐ Favorites Only
+        </label>
+
+        <button class="btn-clear" (click)="clearFilters()">Clear Filters</button>
+      </div>
+    </div>
+
+    <!-- Loading State -->
+    <div class="loading-state" *ngIf="loading && recipes.length === 0">
+      <div class="spinner"></div>
+      <p>Loading delicious recipes...</p>
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" *ngIf="!loading && recipes.length === 0">
+      <div class="empty-icon">🍽️</div>
+      <h2>No Recipes Found</h2>
+      <p *ngIf="searchQuery || selectedCategory || selectedDifficulty || showFavoritesOnly">
+        Try adjusting your filters or search criteria.
+      </p>
+      <p *ngIf="!searchQuery && !selectedCategory && !selectedDifficulty && !showFavoritesOnly">
+        Start by adding your first recipe!
+      </p>
+      <button class="btn-primary" (click)="showAddRecipeForm()">Add Your First Recipe</button>
+    </div>
+
+    <!-- Recipe Cards Grid -->
+    <div class="recipes-grid" *ngIf="!loading && recipes.length > 0">
+      <div class="recipe-card" *ngFor="let recipe of recipes" (click)="viewRecipeDetail(recipe)">
+        <div class="card-header">
+          <button
+            class="favorite-btn"
+            [class.favorited]="recipe.isFavorite"
+            (click)="toggleFavorite(recipe, $event)">
+            {{ recipe.isFavorite ? '⭐' : '☆' }}
+          </button>
+          <span class="category-badge" [class]="'badge-' + recipe.category.toLowerCase()">
+            {{ recipe.category }}
+          </span>
+        </div>
+
+        <div class="card-content">
+          <h3 class="recipe-title">{{ recipe.title }}</h3>
+          <p class="recipe-description">{{ recipe.description }}</p>
+
+          <div class="recipe-meta">
+            <div class="meta-item">
+              <span class="meta-icon">⏱️</span>
+              <span>{{ getTotalTime(recipe) }} min</span>
+            </div>
+            <div class="meta-item">
+              <span class="meta-icon">👥</span>
+              <span>{{ recipe.servings }} servings</span>
+            </div>
+            <div class="meta-item">
+              <span class="difficulty-badge" [class]="'diff-' + recipe.difficulty.toLowerCase()">
+                {{ recipe.difficulty }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Recipe View -->
+  <div class="content-container" *ngIf="currentView === 'add'">
+    <div class="form-container">
+      <h2 class="form-title">➕ Add New Recipe</h2>
+
+      <form (ngSubmit)="submitRecipe()" class="recipe-form">
+        <!-- Basic Info -->
+        <div class="form-section">
+          <h3 class="section-title">Basic Information</h3>
+
+          <div class="form-group">
+            <label>Recipe Title *</label>
+            <input
+              type="text"
+              [(ngModel)]="newRecipe.title"
+              name="title"
+              placeholder="e.g., Chocolate Chip Cookies"
+              required>
+          </div>
+
+          <div class="form-group">
+            <label>Description *</label>
+            <textarea
+              [(ngModel)]="newRecipe.description"
+              name="description"
+              rows="3"
+              placeholder="Brief description of your recipe..."
+              required></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category *</label>
+              <select [(ngModel)]="newRecipe.category" name="category">
+                <option *ngFor="let cat of categories" [value]="cat">{{ cat }}</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label>Difficulty *</label>
+              <select [(ngModel)]="newRecipe.difficulty" name="difficulty">
+                <option *ngFor="let diff of difficulties" [value]="diff">{{ diff }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>Prep Time (minutes) *</label>
+              <input
+                type="number"
+                [(ngModel)]="newRecipe.prepTime"
+                name="prepTime"
+                min="1"
+                required>
+            </div>
+
+            <div class="form-group">
+              <label>Cook Time (minutes) *</label>
+              <input
+                type="number"
+                [(ngModel)]="newRecipe.cookTime"
+                name="cookTime"
+                min="1"
+                required>
+            </div>
+
+            <div class="form-group">
+              <label>Servings *</label>
+              <input
+                type="number"
+                [(ngModel)]="newRecipe.servings"
+                name="servings"
+                min="1"
+                required>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Image URL (optional)</label>
+            <input
+              type="url"
+              [(ngModel)]="newRecipe.imageUrl"
+              name="imageUrl"
+              placeholder="https://example.com/image.jpg">
+          </div>
+        </div>
+
+        <!-- Ingredients -->
+        <div class="form-section">
+          <h3 class="section-title">Ingredients</h3>
+
+          <div class="input-group">
+            <input
+              type="text"
+              [(ngModel)]="currentIngredient"
+              name="ingredient"
+              (keyup.enter)="addIngredient()"
+              placeholder="e.g., 2 cups flour">
+            <button type="button" class="btn-add" (click)="addIngredient()">Add</button>
+          </div>
+
+          <ul class="items-list" *ngIf="newRecipe.ingredients.length > 0">
+            <li *ngFor="let ingredient of newRecipe.ingredients; let i = index">
+              <span>{{ i + 1 }}. {{ ingredient }}</span>
+              <button type="button" class="btn-remove" (click)="removeIngredient(i)">✕</button>
+            </li>
+          </ul>
+          <p class="hint" *ngIf="newRecipe.ingredients.length === 0">
+            Add at least one ingredient
+          </p>
+        </div>
+
+        <!-- Instructions -->
+        <div class="form-section">
+          <h3 class="section-title">Instructions</h3>
+
+          <div class="input-group">
+            <textarea
+              [(ngModel)]="currentInstruction"
+              name="instruction"
+              rows="2"
+              placeholder="e.g., Preheat oven to 350°F..."></textarea>
+            <button type="button" class="btn-add" (click)="addInstruction()">Add Step</button>
+          </div>
+
+          <ul class="items-list" *ngIf="newRecipe.instructions.length > 0">
+            <li *ngFor="let instruction of newRecipe.instructions; let i = index">
+              <span><strong>Step {{ i + 1 }}:</strong> {{ instruction }}</span>
+              <button type="button" class="btn-remove" (click)="removeInstruction(i)">✕</button>
+            </li>
+          </ul>
+          <p class="hint" *ngIf="newRecipe.instructions.length === 0">
+            Add at least one instruction step
+          </p>
+        </div>
+
+        <!-- Submit Buttons -->
+        <div class="form-actions">
+          <button type="button" class="btn-secondary" (click)="showRecipeList()">Cancel</button>
+          <button type="submit" class="btn-primary" [disabled]="loading">
+            {{ loading ? 'Adding...' : 'Add Recipe' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Recipe Detail View -->
+  <div class="content-container" *ngIf="currentView === 'detail' && selectedRecipe">
+    <div class="detail-container">
+      <button class="btn-back" (click)="showRecipeList()">← Back to Recipes</button>
+
+      <div class="detail-header">
+        <div class="detail-title-section">
+          <h1 class="detail-title">{{ selectedRecipe.title }}</h1>
+          <button
+            class="favorite-btn-large"
+            [class.favorited]="selectedRecipe.isFavorite"
+            (click)="toggleFavorite(selectedRecipe, $event)">
+            {{ selectedRecipe.isFavorite ? '⭐ Favorite' : '☆ Add to Favorites' }}
+          </button>
+        </div>
+        <p class="detail-description">{{ selectedRecipe.description }}</p>
+
+        <div class="detail-meta">
+          <span class="category-badge-large" [class]="'badge-' + selectedRecipe.category.toLowerCase()">
+            {{ selectedRecipe.category }}
+          </span>
+          <span class="difficulty-badge-large" [class]="'diff-' + selectedRecipe.difficulty.toLowerCase()">
+            {{ selectedRecipe.difficulty }}
+          </span>
+        </div>
+
+        <div class="detail-stats">
+          <div class="stat-box">
+            <div class="stat-icon">⏱️</div>
+            <div class="stat-content">
+              <div class="stat-value">{{ selectedRecipe.prepTime }} min</div>
+              <div class="stat-label">Prep Time</div>
+            </div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-icon">🔥</div>
+            <div class="stat-content">
+              <div class="stat-value">{{ selectedRecipe.cookTime }} min</div>
+              <div class="stat-label">Cook Time</div>
+            </div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-icon">👥</div>
+            <div class="stat-content">
+              <div class="stat-value">{{ selectedRecipe.servings }}</div>
+              <div class="stat-label">Servings</div>
+            </div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-icon">⏲️</div>
+            <div class="stat-content">
+              <div class="stat-value">{{ getTotalTime(selectedRecipe) }} min</div>
+              <div class="stat-label">Total Time</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-content">
+        <div class="ingredients-section">
+          <h2>🛒 Ingredients</h2>
+          <ul class="ingredients-list">
+            <li *ngFor="let ingredient of selectedRecipe.ingredients">
+              <span class="checkbox">✓</span>
+              {{ ingredient }}
+            </li>
+          </ul>
+        </div>
+
+        <div class="instructions-section">
+          <h2>👨‍🍳 Instructions</h2>
+          <ol class="instructions-list">
+            <li *ngFor="let instruction of selectedRecipe.instructions">
+              {{ instruction }}
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
